@@ -1,0 +1,72 @@
+package com.cdut.healthdatabackend.controller;
+
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.cdut.healthdatabackend.common.result.CommonResult;
+import com.cdut.healthdatabackend.common.result.PageParam;
+import com.cdut.healthdatabackend.pojo.User;
+import com.cdut.healthdatabackend.service.UserService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/users")
+public class UserController {
+
+    @Autowired
+    private UserService userService;
+
+    /**
+     * 新增用户
+     */
+    @PostMapping
+    public CommonResult<Boolean> addUser(@RequestBody User user) {
+        // 在实际项目中，这里应该对密码进行加密处理
+        boolean success = userService.save(user);
+        return CommonResult.success(success);
+    }
+
+    /**
+     * 根据ID删除用户 (逻辑删除)
+     */
+    @DeleteMapping("/{id}")
+    public CommonResult<Boolean> deleteUser(@PathVariable Long id) {
+        User user = new User();
+        user.setUserId(id);
+        user.setIsDeleted(1); // 标记为删除
+        boolean success = userService.updateById(user);
+        return CommonResult.success(success);
+    }
+
+    /**
+     * 更新用户信息
+     */
+    @PutMapping
+    public CommonResult<Boolean> updateUser(@RequestBody User user) {
+        boolean success = userService.updateById(user);
+        return CommonResult.success(success);
+    }
+
+    /**
+     * 根据ID查询用户
+     */
+    @GetMapping("/{id}")
+    public CommonResult<User> getUserById(@PathVariable Long id) {
+        User user = userService.getById(id);
+        return CommonResult.success(user);
+    }
+
+    /**
+     * 分页查询用户列表
+     */
+    @GetMapping("/page")
+    public CommonResult<List<User>> listUsersByPage(PageParam pageParam) {
+        QueryWrapper<User> queryWrapper = new QueryWrapper<>();
+        queryWrapper.eq("is_deleted", 0); // 只查询未被删除的用户
+        Page<User> page = new Page<>(pageParam.getPageNo(), pageParam.getPageSize());
+        Page<User> userPage = userService.page(page, queryWrapper);
+        return CommonResult.successPageData(userPage);
+    }
+}
