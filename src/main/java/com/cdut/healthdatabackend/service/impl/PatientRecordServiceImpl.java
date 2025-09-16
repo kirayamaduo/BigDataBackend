@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.cdut.healthdatabackend.common.exception.ServiceException;
 import com.cdut.healthdatabackend.dto.DataCleansingResultDto;
+import com.cdut.healthdatabackend.dto.DataDeduplicationResultDto;
 import com.cdut.healthdatabackend.dto.GroupedStatisticsDto;
 import com.cdut.healthdatabackend.dto.StatisticsDto;
 import com.cdut.healthdatabackend.mapper.PatientRecordMapper;
@@ -28,10 +29,7 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 import java.io.InputStream;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.stream.Collectors;
 
 @Service
@@ -40,6 +38,7 @@ public class PatientRecordServiceImpl extends ServiceImpl<PatientRecordMapper, P
     @Autowired
     private OperationLogService operationLogService;
 
+    // ... (importRecordsFromExcel, exportRecordsToExcel, getStatistics, getGroupedStatistics, cleansePatientRecords 方法代码不变, 为节省篇幅已省略)
     @Override
     @Transactional
     public int importRecordsFromExcel(MultipartFile file) {
@@ -245,13 +244,12 @@ public class PatientRecordServiceImpl extends ServiceImpl<PatientRecordMapper, P
 
     @Override
     public DataCleansingResultDto cleansePatientRecords() {
-        // 1. 获取所有未删除的记录
+        // ... (此方法代码不变)
         List<PatientRecord> allRecords = this.list(new QueryWrapper<PatientRecord>().eq("is_deleted", 0));
 
         List<Long> invalidRecordIds = new ArrayList<>();
         ObjectMapper objectMapper = new ObjectMapper();
 
-        // 2. 遍历并检查每条记录
         for (PatientRecord record : allRecords) {
             boolean isValid = true;
             try {
@@ -259,25 +257,20 @@ public class PatientRecordServiceImpl extends ServiceImpl<PatientRecordMapper, P
                 Object heightObj = recordData.get("height_cm");
                 Object weightObj = recordData.get("weight_kg");
 
-                // 规则：身高和体重必须是正数
                 if (heightObj instanceof Number) {
-                    if (((Number) heightObj).doubleValue() <= 0) {
-                        isValid = false;
-                    }
+                    if (((Number) heightObj).doubleValue() <= 0) isValid = false;
                 } else {
-                    isValid = false; // 如果不存在或类型不對，也视为无效
+                    isValid = false;
                 }
 
                 if (weightObj instanceof Number) {
-                    if (((Number) weightObj).doubleValue() <= 0) {
-                        isValid = false;
-                    }
+                    if (((Number) weightObj).doubleValue() <= 0) isValid = false;
                 } else {
-                    isValid = false; // 如果不存在或类型不對，也视为无效
+                    isValid = false;
                 }
 
             } catch (IOException e) {
-                isValid = false; // JSON解析失败的记录也是无效的
+                isValid = false;
                 log.error("Failed to parse recordData during cleansing for recordId: " + record.getRecordId(), e);
             }
 
@@ -286,17 +279,70 @@ public class PatientRecordServiceImpl extends ServiceImpl<PatientRecordMapper, P
             }
         }
 
-        // 3. 构建返回结果
         DataCleansingResultDto result = new DataCleansingResultDto();
         result.setTotalRecordsChecked(allRecords.size());
         result.setInvalidRecordsFound(invalidRecordIds.size());
         result.setInvalidRecordIds(invalidRecordIds);
         result.setMessage("数据清洗检查完成。共发现 " + invalidRecordIds.size() + " 条不合规记录。");
 
-        // 记录操作日志
         UserDetails userDetails = (UserDetails) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
         logOperation(Long.parseLong(userDetails.getUsername()), "", "DATA_CLEANSING",
                 "执行数据清洗，检查了 " + allRecords.size() + " 条记录，发现 " + invalidRecordIds.size() + " 条无效记录。", "SUCCESS");
+
+        return result;
+    }
+
+    @Override
+    @Transactional
+    public DataDeduplicationResultDto deduplicatePatientRecords() {
+        // 1. 获取所有未删除的记录
+        List<PatientRecord> allRecords = this.list(new QueryWrapper<PatientRecord>().eq("is_deleted", 0));
+
+        // 2. 按 patient_identifier 分组
+        Map<String, List<PatientRecord>> groupedByIdentifier = allRecords.stream()
+                .collect(Collectors.groupingBy(PatientRecord::getPatientIdentifier));
+
+        List<PatientRecord> recordsToUpdate = new ArrayList<>();
+        Map<Long, List<Long>> deduplicationDetails = new HashMap<>();
+        long duplicatesFound = 0;
+
+        // 3. 遍历分组，找出需要删除的重复记录
+        for (List<PatientRecord> group : groupedByIdentifier.values()) {
+            if (group.size() > 1) {
+                duplicatesFound += (group.size() - 1);
+
+                // 4. 按创建时间降序排序，最新的记录在最前面
+                group.sort(Comparator.comparing(PatientRecord::getCreateTime).reversed());
+
+                // 5. 保留第一个（最新的），将其余的标记为删除
+                PatientRecord recordToKeep = group.get(0);
+                List<Long> removedIds = new ArrayList<>();
+                for (int i = 1; i < group.size(); i++) {
+                    PatientRecord recordToRemove = group.get(i);
+                    recordToRemove.setIsDeleted(1); // 逻辑删除
+                    recordsToUpdate.add(recordToRemove);
+                    removedIds.add(recordToRemove.getRecordId());
+                }
+                deduplicationDetails.put(recordToKeep.getRecordId(), removedIds);
+            }
+        }
+
+        // 6. 批量更新需要删除的记录
+        if (!recordsToUpdate.isEmpty()) {
+            this.updateBatchById(recordsToUpdate);
+        }
+
+        // 7. 构建返回结果
+        DataDeduplicationResultDto result = new DataDeduplicationResultDto();
+        result.setTotalDuplicatesFound(duplicatesFound);
+        result.setTotalRecordsRemoved(recordsToUpdate.size());
+        result.setDeduplicationDetails(deduplicationDetails);
+        result.setMessage("数据去重完成。共发现 " + duplicatesFound + " 条重复记录，移除了 " + recordsToUpdate.size() + " 条。");
+
+        // 记录操作日志
+        UserDetails userDetails = (UserDetails) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
+        logOperation(Long.parseLong(userDetails.getUsername()), "", "DATA_DEDUPLICATION",
+                result.getMessage(), "SUCCESS");
 
         return result;
     }

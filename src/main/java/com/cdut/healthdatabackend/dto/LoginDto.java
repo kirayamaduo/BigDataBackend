@@ -1,13 +1,14 @@
 package com.cdut.healthdatabackend.dto;
 
 import java.io.Serializable;
-//不暴露数据库实体User，用于接收登录请求
+
 public class LoginDto implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
     private String userName;
     private String password;
+    private String verificationCode; // 新增字段
 
     // --- Getters and Setters ---
 
@@ -25,5 +26,13 @@ public class LoginDto implements Serializable {
 
     public void setPassword(String password) {
         this.password = password;
+    }
+
+    public String getVerificationCode() {
+        return verificationCode;
+    }
+
+    public void setVerificationCode(String verificationCode) {
+        this.verificationCode = verificationCode;
     }
 }

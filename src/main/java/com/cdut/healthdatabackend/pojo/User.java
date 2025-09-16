@@ -7,11 +7,11 @@ import com.baomidou.mybatisplus.annotation.TableName;
 import java.io.Serializable;
 import java.time.LocalDateTime;
 
-@TableName("users")//这个注解告诉MyBatis-Plus，这个类对应数据库中的users表
+@TableName("users")
 public class User implements Serializable {
 
     private static final long serialVersionUID = 1L;
-    //这个注解告诉MyBatis-Plus，这个字段对应数据库中的user_id字段, 主键
+
     @TableId(value = "user_id", type = IdType.AUTO)
     private Long userId;
 
@@ -41,6 +41,13 @@ public class User implements Serializable {
 
     @TableField("is_deleted")
     private Integer isDeleted;
+
+    // --- 新增字段 ---
+    @TableField("verification_code")
+    private String verificationCode;
+
+    @TableField("code_expiry_time")
+    private LocalDateTime codeExpiryTime;
 
     // --- Getters and Setters ---
 
@@ -122,6 +129,22 @@ public class User implements Serializable {
 
     public void setIsDeleted(Integer isDeleted) {
         this.isDeleted = isDeleted;
+    }
+
+    public String getVerificationCode() {
+        return verificationCode;
+    }
+
+    public void setVerificationCode(String verificationCode) {
+        this.verificationCode = verificationCode;
+    }
+
+    public LocalDateTime getCodeExpiryTime() {
+        return codeExpiryTime;
+    }
+
+    public void setCodeExpiryTime(LocalDateTime codeExpiryTime) {
+        this.codeExpiryTime = codeExpiryTime;
     }
 
     @Override

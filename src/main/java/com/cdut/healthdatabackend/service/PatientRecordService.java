@@ -2,6 +2,7 @@ package com.cdut.healthdatabackend.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.cdut.healthdatabackend.dto.DataCleansingResultDto;
+import com.cdut.healthdatabackend.dto.DataDeduplicationResultDto;
 import com.cdut.healthdatabackend.dto.GroupedStatisticsDto;
 import com.cdut.healthdatabackend.dto.StatisticsDto;
 import com.cdut.healthdatabackend.pojo.PatientRecord;
@@ -33,8 +34,13 @@ public interface PatientRecordService extends IService<PatientRecord> {
     List<GroupedStatisticsDto> getGroupedStatistics();
 
     /**
-     * 【新增】对患者记录执行数据清洗并返回报告
-     * @return 数据清洗结果的 DTO
+     * 对患者记录执行数据清洗并返回报告
      */
     DataCleansingResultDto cleansePatientRecords();
+
+    /**
+     * 【新增】对患者记录执行去重操作
+     * @return 数据去重结果的 DTO
+     */
+    DataDeduplicationResultDto deduplicatePatientRecords();
 }
