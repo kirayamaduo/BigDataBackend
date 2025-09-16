@@ -7,6 +7,7 @@ import com.cdut.healthdatabackend.common.result.PageParam;
 import com.cdut.healthdatabackend.pojo.User;
 import com.cdut.healthdatabackend.service.UserService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -63,6 +64,7 @@ public class UserController {
      * 分页查询用户列表
      */
     @GetMapping("/page")
+    @PreAuthorize("hasRole('ADMIN')") // 【新增】只有ADMIN角色的用户才能访问
     public CommonResult<List<User>> listUsersByPage(PageParam pageParam) {
         QueryWrapper<User> queryWrapper = new QueryWrapper<>();
         queryWrapper.eq("is_deleted", 0); // 只查询未被删除的用户

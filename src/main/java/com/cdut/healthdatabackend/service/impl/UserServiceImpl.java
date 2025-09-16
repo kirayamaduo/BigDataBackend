@@ -53,7 +53,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
         newUser.setStatus(1); // 1-正常
         newUser.setIsDeleted(0); // 0-未删除
 
-        // 4. 将新用户插入数据库,
+        // 4. 将新用户插入数据库
         this.baseMapper.insert(newUser);//它生成一条 INSERT SQL语句，并将 newUser 对象中的数据（用户名、密码等）插入到数据库的 users 表中
 
         // 5. 【新增】为新用户分配默认角色

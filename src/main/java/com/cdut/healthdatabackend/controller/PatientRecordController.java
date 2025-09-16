@@ -6,9 +6,13 @@ import com.cdut.healthdatabackend.common.result.CommonResult;
 import com.cdut.healthdatabackend.common.result.PageParam;
 import com.cdut.healthdatabackend.pojo.PatientRecord;
 import com.cdut.healthdatabackend.service.PatientRecordService;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
 import java.util.List;
 
 @RestController
@@ -22,6 +26,7 @@ public class PatientRecordController {
      * 新增患者记录
      */
     @PostMapping
+    @PreAuthorize("hasRole('RESEARCHER')") // 【新增】只有RESEARCHER角色的用户才能访问
     public CommonResult<Boolean> addRecord(@RequestBody PatientRecord record) {
         boolean success = patientRecordService.save(record);
         return CommonResult.success(success);
@@ -67,5 +72,27 @@ public class PatientRecordController {
         Page<PatientRecord> page = new Page<>(pageParam.getPageNo(), pageParam.getPageSize());
         Page<PatientRecord> recordPage = patientRecordService.page(page, queryWrapper);
         return CommonResult.successPageData(recordPage);
+    }
+
+    /**
+     * 【新增】通过上传Excel文件批量导入患者记录
+     */
+    @PostMapping("/import")
+    @PreAuthorize("hasRole('RESEARCHER')") // 只有研究员可以导入数据
+    public CommonResult<String> importRecords(@RequestParam("file") MultipartFile file) {
+        if (file.isEmpty()) {
+            return CommonResult.error(400, "上传的文件不能为空");
+        }
+        int count = patientRecordService.importRecordsFromExcel(file);
+        return CommonResult.success("文件上传成功，共导入 " + count + " 条记录。");
+    }
+
+    /**
+     * 【新增】将患者记录导出为Excel文件
+     */
+    @GetMapping("/export")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ANALYST')") // 只有管理员和分析师可以导出
+    public void exportRecords(HttpServletResponse response) throws IOException {
+        patientRecordService.exportRecordsToExcel(response);
     }
 }

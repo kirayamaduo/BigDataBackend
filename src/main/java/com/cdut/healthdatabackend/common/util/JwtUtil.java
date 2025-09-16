@@ -9,6 +9,7 @@ import com.cdut.healthdatabackend.pojo.User;
 import org.springframework.stereotype.Component;
 
 import java.util.Date;
+import java.util.List;
 
 @Component
 public class JwtUtil {
@@ -24,12 +25,13 @@ public class JwtUtil {
     private static final long EXPIRATION_TIME = 24 * 60 * 60 * 1000;
 
     /**
-     * 根据用户信息生成 Token
+     * 根据用户信息和角色列表生成 Token
      *
      * @param user 用户实体
+     * @param roleCodes 角色代码列表 (例如 ["ANALYST", "RESEARCHER"])
      * @return 生成的 JWT Token
      */
-    public String generateToken(User user) {
+    public String generateToken(User user, List<String> roleCodes) {
         Date now = new Date();
         Date expiryDate = new Date(now.getTime() + EXPIRATION_TIME);
 
@@ -40,6 +42,7 @@ public class JwtUtil {
                 .withIssuer(ISSUER) // 签发者
                 .withSubject(user.getUserId().toString()) // 将用户ID作为主题
                 .withClaim("username", user.getUserName()) // 可以自定义添加一些非敏感信息
+                .withClaim("roles", roleCodes) // 【新增】将角色列表存入Token
                 .withIssuedAt(now) // 签发时间
                 .withExpiresAt(expiryDate) // 过期时间
                 .sign(algorithm); // 签名
