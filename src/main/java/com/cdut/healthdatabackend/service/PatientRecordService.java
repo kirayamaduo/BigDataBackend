@@ -1,10 +1,7 @@
 package com.cdut.healthdatabackend.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
-import com.cdut.healthdatabackend.dto.DataCleansingResultDto;
-import com.cdut.healthdatabackend.dto.DataDeduplicationResultDto;
-import com.cdut.healthdatabackend.dto.GroupedStatisticsDto;
-import com.cdut.healthdatabackend.dto.StatisticsDto;
+import com.cdut.healthdatabackend.dto.*;
 import com.cdut.healthdatabackend.pojo.PatientRecord;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.web.multipart.MultipartFile;
@@ -43,4 +40,16 @@ public interface PatientRecordService extends IService<PatientRecord> {
      * @return 数据去重结果的 DTO
      */
     DataDeduplicationResultDto deduplicatePatientRecords();
+
+    /**
+     * 【新增】计算身高和体重之间的相关性
+     * @return 相关性分析结果的 DTO
+     */
+    CorrelationDto getCorrelationAnalysis();
+
+    /**
+     * 【新增】对患者平均体重进行月度趋势分析
+     * @return 趋势分析结果的 DTO
+     */
+    TrendAnalysisDto getWeightTrendAnalysis();
 }

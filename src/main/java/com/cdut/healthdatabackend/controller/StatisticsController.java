@@ -1,8 +1,10 @@
 package com.cdut.healthdatabackend.controller;
 
 import com.cdut.healthdatabackend.common.result.CommonResult;
+import com.cdut.healthdatabackend.dto.CorrelationDto;
 import com.cdut.healthdatabackend.dto.GroupedStatisticsDto;
 import com.cdut.healthdatabackend.dto.StatisticsDto;
+import com.cdut.healthdatabackend.dto.TrendAnalysisDto;
 import com.cdut.healthdatabackend.service.PatientRecordService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -36,5 +38,25 @@ public class StatisticsController {
     public CommonResult<List<GroupedStatisticsDto>> getGroupedStatistics() {
         List<GroupedStatisticsDto> groupedStatistics = patientRecordService.getGroupedStatistics();
         return CommonResult.success(groupedStatistics);
+    }
+
+    /**
+     * 获取身高和体重的相关性分析结果
+     */
+    @GetMapping("/correlation")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_ANALYST')")
+    public CommonResult<CorrelationDto> getCorrelation() {
+        CorrelationDto correlation = patientRecordService.getCorrelationAnalysis();
+        return CommonResult.success(correlation);
+    }
+
+    /**
+     * 【新增】获取平均体重的月度趋势分析
+     */
+    @GetMapping("/trend/weight-by-month")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_ANALYST')")
+    public CommonResult<TrendAnalysisDto> getWeightTrend() {
+        TrendAnalysisDto trend = patientRecordService.getWeightTrendAnalysis();
+        return CommonResult.success(trend);
     }
 }
