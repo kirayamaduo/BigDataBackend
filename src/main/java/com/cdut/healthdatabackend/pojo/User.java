@@ -7,11 +7,11 @@ import com.baomidou.mybatisplus.annotation.TableName;
 import java.io.Serializable;
 import java.time.LocalDateTime;
 
-@TableName("users")
+@TableName("users")//这个注解告诉MyBatis-Plus，这个类对应数据库中的users表
 public class User implements Serializable {
 
     private static final long serialVersionUID = 1L;
-
+    //这个注解告诉MyBatis-Plus，这个字段对应数据库中的user_id字段, 主键
     @TableId(value = "user_id", type = IdType.AUTO)
     private Long userId;
 
