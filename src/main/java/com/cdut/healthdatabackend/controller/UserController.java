@@ -23,7 +23,8 @@ public class UserController {
      */
     @PostMapping
     public CommonResult<Boolean> addUser(@RequestBody User user) {
-        // 在实际项目中，这里应该对密码进行加密处理
+        // 注意：此接口现在不处理密码加密，密码应由后端直接设置或通过特定服务处理
+        // 如果需要管理员创建用户并设置密码，应调用userService中的加密方法
         boolean success = userService.save(user);
         return CommonResult.success(success);
     }
@@ -69,4 +70,5 @@ public class UserController {
         Page<User> userPage = userService.page(page, queryWrapper);
         return CommonResult.successPageData(userPage);
     }
+
 }

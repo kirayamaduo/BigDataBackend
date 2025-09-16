@@ -2,9 +2,12 @@ package com.cdut.healthdatabackend.service;
 
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.cdut.healthdatabackend.pojo.User;
-
+import com.cdut.healthdatabackend.dto.RegisterDto;
 public interface UserService extends IService<User> {
-    // IService<T> 已经包含了大部分通用的业务逻辑方法
-    // 未来可以在这里添加特有的业务方法，例如：
-    // User findByUsername(String username);
+    /**
+     * 用户注册
+     * @param registerDto 注册信息
+     * @return 创建的用户
+     */
+    User register(RegisterDto registerDto);
 }
