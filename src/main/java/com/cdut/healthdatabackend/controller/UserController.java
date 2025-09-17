@@ -33,7 +33,7 @@ public class UserController {
     /**
      * 根据ID删除用户 (逻辑删除)
      */
-    @DeleteMapping("/{id}")
+    @DeleteMapping("delete/{id}")
     public CommonResult<Boolean> deleteUser(@PathVariable Long id) {
         User user = new User();
         user.setUserId(id);
