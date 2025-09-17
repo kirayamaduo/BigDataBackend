@@ -11,9 +11,17 @@ public interface UserService extends IService<User> {
     User register(RegisterDto registerDto);
 
     /**
-     * 【新增】为指定用户生成并保存登录验证码
-     * @param username 用户名
-     * @return 返回生成的验证码，在真实场景中，这里应该触发邮件/短信发送
+     * 为指定邮箱生成并发送验证码
+     * @param email 目标邮箱
+     * @return 返回生成的验证码字符串 【<-- 修改返回类型】
      */
-    String generateAndSaveLoginCode(String username);
+    String generateAndSendVerificationCode(String email); // 【<-- 修改返回类型】
+
+    /**
+     * 重置密码
+     * @param email 邮箱
+     * @param code 验证码
+     * @param newPassword 新密码
+     */
+    void resetPassword(String email, String code, String newPassword);
 }
