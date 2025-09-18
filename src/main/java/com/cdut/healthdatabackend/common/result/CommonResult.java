@@ -1,3 +1,4 @@
+// healthDataBackend/src/main/java/com/cdut/healthdatabackend/common/result/CommonResult.java
 package com.cdut.healthdatabackend.common.result;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
@@ -9,77 +10,21 @@ import java.io.Serializable;
 import java.util.List;
 import java.util.Objects;
 
-/**
- * 通用返回
- *
- * @param <T> 数据泛型
- */
 public class CommonResult<T> implements Serializable {
 
-    /**
-     * 错误码
-     *
-     * @see ErrorCode#getCode()
-     */
     private Integer code;
-    /**
-     * 返回数据
-     */
     private T data;
-
-
-    /**
-     * 返回总数
-     */
     private Long total;
-    /**
-     * 错误提示，用户可阅读
-     *
-     * @see ErrorCode#getMsg() ()
-     */
     private String msg;
 
-    public Integer getCode() {
-        return code;
-    }
-
-    public void setCode(Integer code) {
-        this.code = code;
-    }
-
-    public T getData() {
-        return data;
-    }
-
-    public void setData(T data) {
-        this.data = data;
-    }
-
-    public Long getTotal() {
-        return total;
-    }
-
-    public void setTotal(Long total) {
-        this.total = total;
-    }
-
-    public String getMsg() {
-        return msg;
-    }
-
-    public void setMsg(String msg) {
-        this.msg = msg;
-    }
-
-    /**
-     * 将传入的 result 对象，转换成另外一个泛型结果的对象
-     *
-     * 因为 A 方法返回的 CommonResult 对象，不满足调用其的 B 方法的返回，所以需要进行转换。
-     *
-     * @param result 传入的 result 对象
-     * @param <T>    返回的泛型
-     * @return 新的 CommonResult 对象
-     */
+    public Integer getCode() { return code; }
+    public void setCode(Integer code) { this.code = code; }
+    public T getData() { return data; }
+    public void setData(T data) { this.data = data; }
+    public Long getTotal() { return total; }
+    public void setTotal(Long total) { this.total = total; }
+    public String getMsg() { return msg; }
+    public void setMsg(String msg) { this.msg = msg; }
 
     public static <T> CommonResult<T> error(CommonResult<?> result) {
         return error(result.getCode(), result.getMsg());
@@ -102,7 +47,7 @@ public class CommonResult<T> implements Serializable {
         result.code = GlobalErrorCodeConstants.SUCCESS.getCode();
         result.data = page.getRecords();
         result.total = page.getTotal();
-        result.msg = "";
+        result.msg = "成功";
         return result;
     }
 
@@ -110,35 +55,38 @@ public class CommonResult<T> implements Serializable {
         CommonResult<T> result = new CommonResult<>();
         result.code = GlobalErrorCodeConstants.SUCCESS.getCode();
         result.data = data;
-        result.msg = "";
+        result.msg = "成功";
         return result;
     }
 
+    // --- 【新增】可以自定义成功消息的静态方法 ---
+    public static <T> CommonResult<T> success(T data, String msg) {
+        CommonResult<T> result = new CommonResult<>();
+        result.code = GlobalErrorCodeConstants.SUCCESS.getCode();
+        result.data = data;
+        result.msg = msg;
+        return result;
+    }
 
     public static <T> CommonResult<T> success() {
         CommonResult<T> result = new CommonResult<>();
         result.code = GlobalErrorCodeConstants.SUCCESS.getCode();
         result.data = null;
-        result.msg = "";
+        result.msg = "成功";
         return result;
     }
-
 
     public static boolean isSuccess(Integer code) {
         return Objects.equals(code, GlobalErrorCodeConstants.SUCCESS.getCode());
     }
 
-    @JsonIgnore // 避免 jackson 序列化
+    @JsonIgnore
     public boolean isSuccess() {
         return isSuccess(code);
     }
 
-    @JsonIgnore // 避免 jackson 序列化
+    @JsonIgnore
     public boolean isError() {
         return !isSuccess();
     }
-
-
-
-
 }

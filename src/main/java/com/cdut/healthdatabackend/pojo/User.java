@@ -1,3 +1,4 @@
+// healthDataBackend/src/main/java/com/cdut/healthdatabackend/pojo/User.java
 package com.cdut.healthdatabackend.pojo;
 
 import com.baomidou.mybatisplus.annotation.IdType;
@@ -27,6 +28,10 @@ public class User implements Serializable {
     @TableField("phone_number")
     private String phoneNumber;
 
+    // --- 【新增】头像URL字段 ---
+    @TableField("avatar_url")
+    private String avatarUrl;
+
     @TableField("status")
     private Integer status;
 
@@ -42,7 +47,6 @@ public class User implements Serializable {
     @TableField("is_deleted")
     private Integer isDeleted;
 
-    // --- 新增字段 ---
     @TableField("verification_code")
     private String verificationCode;
 
@@ -89,6 +93,15 @@ public class User implements Serializable {
 
     public void setPhoneNumber(String phoneNumber) {
         this.phoneNumber = phoneNumber;
+    }
+
+    // --- 【新增】头像字段的Getter和Setter ---
+    public String getAvatarUrl() {
+        return avatarUrl;
+    }
+
+    public void setAvatarUrl(String avatarUrl) {
+        this.avatarUrl = avatarUrl;
     }
 
     public Integer getStatus() {
@@ -155,6 +168,7 @@ public class User implements Serializable {
                 ", passwordHash='" + "[PROTECTED]" + '\'' +
                 ", email='" + email + '\'' +
                 ", phoneNumber='" + phoneNumber + '\'' +
+                ", avatarUrl='" + avatarUrl + '\'' +
                 ", status=" + status +
                 ", lastLoginTime=" + lastLoginTime +
                 ", createTime=" + createTime +

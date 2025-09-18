@@ -43,7 +43,6 @@ public class DashboardController {
         panelData.put("totalUsers", userService.count(new QueryWrapper<User>().eq("is_deleted", 0)));
         panelData.put("totalRecords", patientRecordService.count(new QueryWrapper<PatientRecord>().eq("is_deleted", 0)));
         panelData.put("todayNewRecords", patientRecordService.count(new QueryWrapper<PatientRecord>().ge("create_time", LocalDate.now())));
-        // 假设待审核日志是没有用户名的日志（或根据你的业务逻辑定义）
         panelData.put("pendingLogs", operationLogService.count(new QueryWrapper<OperationLog>().eq("operation_status", "PENDING")));
         result.put("panelData", panelData);
 
@@ -69,6 +68,14 @@ public class DashboardController {
         trendData.put("dates", dates);
         trendData.put("counts", counts);
         result.put("trendData", trendData);
+
+        // 3. 【新增】记录类型分布数据 (用于饼图)
+        Map<String, Long> recordTypeDistribution = patientRecordService.list(new QueryWrapper<PatientRecord>().eq("is_deleted", 0))
+                .stream()
+                .collect(Collectors.groupingBy(PatientRecord::getRecordType, Collectors.counting()));
+
+        result.put("recordTypeDistribution", recordTypeDistribution);
+
 
         return CommonResult.success(result);
     }
