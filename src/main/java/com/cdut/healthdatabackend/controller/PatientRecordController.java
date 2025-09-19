@@ -2,6 +2,7 @@ package com.cdut.healthdatabackend.controller;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.core.metadata.OrderItem;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cdut.healthdatabackend.common.result.CommonResult;
 import com.cdut.healthdatabackend.common.result.PageParam;
@@ -14,6 +15,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.util.Arrays;
 import java.util.List;
 
 @RestController
@@ -69,8 +71,22 @@ public class PatientRecordController {
     @GetMapping("/page")
     public CommonResult<IPage<PatientRecord>> listRecordsByPage(
             PageParam pageParam,
-            @RequestParam(required = false) String recordType) {
+            @RequestParam(required = false) String recordType,
+            @RequestParam(required = false) String orderByColumn,
+            @RequestParam(required = false) String sortOrder) {
         Page<PatientRecord> page = new Page<>(pageParam.getPageNo(), pageParam.getPageSize());
+        // 【新增】处理排序逻辑
+        if (orderByColumn != null && !orderByColumn.isEmpty() && sortOrder != null && !sortOrder.isEmpty()) {
+            // 防止SQL注入，做一个简单的白名单校验
+            List<String> allowedSortColumns = Arrays.asList("create_time", "update_time", "record_id");
+            if (allowedSortColumns.contains(orderByColumn)) {
+                if ("asc".equalsIgnoreCase(sortOrder)) {
+                    page.addOrder(OrderItem.asc(orderByColumn));
+                } else if ("desc".equalsIgnoreCase(sortOrder)) {
+                    page.addOrder(OrderItem.desc(orderByColumn));
+                }
+            }
+        }
         IPage<PatientRecord> recordPage = patientRecordService.getRecordsWithTags(page, recordType);
         return CommonResult.success(recordPage);
     }

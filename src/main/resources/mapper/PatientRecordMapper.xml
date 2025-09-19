@@ -47,7 +47,5 @@
                 AND pr.record_type LIKE CONCAT('%', #{recordType}, '%')
             </if>
         </where>
-        ORDER BY
-            pr.create_time DESC
     </select>
 </mapper>
