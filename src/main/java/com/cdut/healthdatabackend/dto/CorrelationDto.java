@@ -1,6 +1,7 @@
 package com.cdut.healthdatabackend.dto;
 
 import java.io.Serializable;
+import java.util.List;
 
 public class CorrelationDto implements Serializable {
 
@@ -10,8 +11,17 @@ public class CorrelationDto implements Serializable {
     private String variable2;
     private double correlationCoefficient;
     private String interpretation; // 对相关系数的文字解释
+    private List<List<Double>> dataPoints; // 新增：用于散点图的数据点 [[x1, y1], [x2, y2], ...]
 
     // --- Getters and Setters ---
+
+    public List<List<Double>> getDataPoints() {
+        return dataPoints;
+    }
+
+    public void setDataPoints(List<List<Double>> dataPoints) {
+        this.dataPoints = dataPoints;
+    }
 
     public String getVariable1() {
         return variable1;

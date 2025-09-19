@@ -41,8 +41,12 @@
             patient_record_tags prt ON pr.record_id = prt.record_id
         LEFT JOIN
             tags t ON prt.tag_id = t.tag_id
-        WHERE
+        <where>
             pr.is_deleted = 0
+            <if test="recordType != null and recordType != ''">
+                AND pr.record_type LIKE CONCAT('%', #{recordType}, '%')
+            </if>
+        </where>
         ORDER BY
             pr.create_time DESC
     </select>

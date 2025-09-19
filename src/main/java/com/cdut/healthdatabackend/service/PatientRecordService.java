@@ -12,7 +12,7 @@ import java.util.List;
 
 public interface PatientRecordService extends IService<PatientRecord> {
 
-    IPage<PatientRecord> getRecordsWithTags(Page<PatientRecord> page);
+    IPage<PatientRecord> getRecordsWithTags(Page<PatientRecord> page, String recordType);
 
     /**
      * 从Excel文件批量导入患者记录

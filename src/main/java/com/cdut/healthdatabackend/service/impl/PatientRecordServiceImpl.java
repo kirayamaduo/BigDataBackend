@@ -39,8 +39,8 @@ public class PatientRecordServiceImpl extends ServiceImpl<PatientRecordMapper, P
     private OperationLogService operationLogService;
 
     @Override
-    public IPage<PatientRecord> getRecordsWithTags(Page<PatientRecord> page) {
-        return baseMapper.selectRecordsWithTags(page);
+    public IPage<PatientRecord> getRecordsWithTags(Page<PatientRecord> page, String recordType) {
+        return baseMapper.selectRecordsWithTags(page, recordType);
     }
 
     // [MODIFIED] 提取一个公共的解析方法来获取身高和体重，以处理嵌套JSON
@@ -154,6 +154,7 @@ public class PatientRecordServiceImpl extends ServiceImpl<PatientRecordMapper, P
         List<PatientRecord> records = this.list(new QueryWrapper<PatientRecord>().eq("is_deleted", 0));
         List<Double> heights = new ArrayList<>();
         List<Double> weights = new ArrayList<>();
+        List<List<Double>> dataPoints = new ArrayList<>();
         ObjectMapper objectMapper = new ObjectMapper();
 
         for (PatientRecord record : records) {
@@ -161,6 +162,7 @@ public class PatientRecordServiceImpl extends ServiceImpl<PatientRecordMapper, P
             extractVitals(record, objectMapper).ifPresent(entry -> {
                 heights.add(entry.getKey());
                 weights.add(entry.getValue());
+                dataPoints.add(Arrays.asList(entry.getKey(), entry.getValue()));
             });
         }
 
@@ -180,6 +182,7 @@ public class PatientRecordServiceImpl extends ServiceImpl<PatientRecordMapper, P
         result.setVariable2("weight_kg");
         result.setCorrelationCoefficient(formatDouble(correlation, 4));
         result.setInterpretation(interpretCorrelation(correlation));
+        result.setDataPoints(dataPoints);
 
         return result;
     }

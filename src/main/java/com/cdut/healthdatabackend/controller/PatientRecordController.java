@@ -67,9 +67,11 @@ public class PatientRecordController {
      * 分页查询记录列表
      */
     @GetMapping("/page")
-    public CommonResult<IPage<PatientRecord>> listRecordsByPage(PageParam pageParam) {
+    public CommonResult<IPage<PatientRecord>> listRecordsByPage(
+            PageParam pageParam,
+            @RequestParam(required = false) String recordType) {
         Page<PatientRecord> page = new Page<>(pageParam.getPageNo(), pageParam.getPageSize());
-        IPage<PatientRecord> recordPage = patientRecordService.getRecordsWithTags(page);
+        IPage<PatientRecord> recordPage = patientRecordService.getRecordsWithTags(page, recordType);
         return CommonResult.success(recordPage);
     }
 
