@@ -36,7 +36,153 @@ public class PatientRecordServiceImpl extends ServiceImpl<PatientRecordMapper, P
     @Autowired
     private OperationLogService operationLogService;
 
-    // ... (import, export, statistics, cleansing, deduplication, correlation等方法代码不变, 为节省篇幅已省略)
+    // [MODIFIED] 提取一个公共的解析方法来获取身高和体重，以处理嵌套JSON
+    private Optional<Map.Entry<Double, Double>> extractVitals(PatientRecord record, ObjectMapper objectMapper) {
+        try {
+            Map<String, Object> recordData = objectMapper.readValue(record.getRecordData(), new TypeReference<>() {});
+            Object vitalsObj = recordData.get("vitals");
+
+            if (vitalsObj instanceof Map) {
+                @SuppressWarnings("unchecked")
+                Map<String, Object> vitalsMap = (Map<String, Object>) vitalsObj;
+                Object heightObj = vitalsMap.get("height_cm");
+                Object weightObj = vitalsMap.get("weight_kg");
+
+                if (heightObj instanceof Number && weightObj instanceof Number) {
+                    return Optional.of(new AbstractMap.SimpleEntry<>(((Number) heightObj).doubleValue(), ((Number) weightObj).doubleValue()));
+                }
+            }
+        } catch (IOException e) {
+            log.error("Failed to parse recordData for recordId: " + record.getRecordId(), e);
+        }
+        return Optional.empty();
+    }
+
+
+    @Override
+    public StatisticsDto getStatistics() {
+        List<PatientRecord> records = this.list(new QueryWrapper<PatientRecord>().eq("is_deleted", 0));
+        StatisticsDto resultDto = new StatisticsDto();
+        resultDto.setTotalRecords(records.size());
+
+        if (records.isEmpty()) {
+            return resultDto;
+        }
+
+        List<Double> heights = new ArrayList<>();
+        List<Double> weights = new ArrayList<>();
+        ObjectMapper objectMapper = new ObjectMapper();
+
+        for (PatientRecord record : records) {
+            // [MODIFIED] 使用新的解析方法
+            extractVitals(record, objectMapper).ifPresent(entry -> {
+                heights.add(entry.getKey());
+                weights.add(entry.getValue());
+            });
+        }
+
+        if (!heights.isEmpty()) {
+            Collections.sort(heights);
+            double heightMean = calculateMean(heights);
+            resultDto.setAverageHeight(formatDouble(heightMean, 2));
+            resultDto.setMedianHeight(formatDouble(calculateMedian(heights), 2));
+            resultDto.setStdDevHeight(formatDouble(calculateStdDev(heights, heightMean), 2));
+        }
+
+        if (!weights.isEmpty()) {
+            Collections.sort(weights);
+            double weightMean = calculateMean(weights);
+            resultDto.setAverageWeight(formatDouble(weightMean, 2));
+            resultDto.setMedianWeight(formatDouble(calculateMedian(weights), 2));
+            resultDto.setStdDevWeight(formatDouble(calculateStdDev(weights, weightMean), 2));
+        }
+
+        return resultDto;
+    }
+    @Override
+    public List<GroupedStatisticsDto> getGroupedStatistics() {
+        List<PatientRecord> records = this.list(new QueryWrapper<PatientRecord>().eq("is_deleted", 0));
+
+        if (records.isEmpty()) {
+            return new ArrayList<>();
+        }
+
+        Map<String, List<PatientRecord>> groupedRecords = records.stream()
+                .collect(Collectors.groupingBy(PatientRecord::getRecordType));
+
+        List<GroupedStatisticsDto> resultList = new ArrayList<>();
+        ObjectMapper objectMapper = new ObjectMapper();
+
+        for (Map.Entry<String, List<PatientRecord>> entry : groupedRecords.entrySet()) {
+            String recordType = entry.getKey();
+            List<PatientRecord> group = entry.getValue();
+
+            List<Double> heights = new ArrayList<>();
+            List<Double> weights = new ArrayList<>();
+
+            for (PatientRecord record : group) {
+                // [MODIFIED] 使用新的解析方法
+                extractVitals(record, objectMapper).ifPresent(vitalsEntry -> {
+                    heights.add(vitalsEntry.getKey());
+                    weights.add(vitalsEntry.getValue());
+                });
+            }
+
+            double averageHeight = calculateMean(heights);
+            double averageWeight = calculateMean(weights);
+
+            GroupedStatisticsDto dto = new GroupedStatisticsDto();
+            dto.setGroupKey(recordType);
+            dto.setTotalRecords(group.size());
+            dto.setAverageHeight(Double.parseDouble(String.format("%.2f", averageHeight)));
+            dto.setAverageWeight(Double.parseDouble(String.format("%.2f", averageWeight)));
+            resultList.add(dto);
+        }
+
+        return resultList;
+    }
+
+    @Override
+    public CorrelationDto getCorrelationAnalysis() {
+        List<PatientRecord> records = this.list(new QueryWrapper<PatientRecord>().eq("is_deleted", 0));
+        List<Double> heights = new ArrayList<>();
+        List<Double> weights = new ArrayList<>();
+        ObjectMapper objectMapper = new ObjectMapper();
+
+        for (PatientRecord record : records) {
+            // [MODIFIED] 使用新的解析方法
+            extractVitals(record, objectMapper).ifPresent(entry -> {
+                heights.add(entry.getKey());
+                weights.add(entry.getValue());
+            });
+        }
+
+        if (heights.size() < 2) {
+            CorrelationDto result = new CorrelationDto();
+            result.setVariable1("height_cm");
+            result.setVariable2("weight_kg");
+            result.setCorrelationCoefficient(0);
+            result.setInterpretation("数据不足，无法进行相关性分析。");
+            return result;
+        }
+
+        double correlation = calculatePearsonCorrelation(heights, weights);
+
+        CorrelationDto result = new CorrelationDto();
+        result.setVariable1("height_cm");
+        result.setVariable2("weight_kg");
+        result.setCorrelationCoefficient(formatDouble(correlation, 4));
+        result.setInterpretation(interpretCorrelation(correlation));
+
+        return result;
+    }
+
+    // ... 其他方法（如 import/export, deduplication 等）保持不变 ...
+    // ... 私有辅助方法（如 calculateMean, formatDouble 等）保持不变 ...
+
+    // 省略未修改的代码以保持简洁...
+    // 您只需要替换整个文件，下面的代码是不变的，但在提供的完整代码中是存在的
+
     @Override
     @Transactional
     public int importRecordsFromExcel(MultipartFile file) {
@@ -61,10 +207,13 @@ public class PatientRecordServiceImpl extends ServiceImpl<PatientRecordMapper, P
                 String patientIdentifier = row.getCell(0).getStringCellValue();
                 String recordType = row.getCell(1).getStringCellValue();
 
+                Map<String, Object> vitalsMap = new LinkedHashMap<>();
+                vitalsMap.put("height_cm", row.getCell(2).getNumericCellValue());
+                vitalsMap.put("weight_kg", row.getCell(3).getNumericCellValue());
+                vitalsMap.put("blood_pressure", row.getCell(4).getStringCellValue());
+
                 Map<String, Object> recordData = new LinkedHashMap<>();
-                recordData.put("height_cm", row.getCell(2).getNumericCellValue());
-                recordData.put("weight_kg", row.getCell(3).getNumericCellValue());
-                recordData.put("blood_pressure", row.getCell(4).getStringCellValue());
+                recordData.put("vitals", vitalsMap);
 
                 record.setPatientIdentifier(patientIdentifier);
                 record.setRecordType(recordType);
@@ -122,11 +271,16 @@ public class PatientRecordServiceImpl extends ServiceImpl<PatientRecordMapper, P
 
                 try {
                     Map<String, Object> recordData = objectMapper.readValue(record.getRecordData(), Map.class);
-                    row.createCell(2).setCellValue(String.valueOf(recordData.getOrDefault("height_cm", "")));
-                    row.createCell(3).setCellValue(String.valueOf(recordData.getOrDefault("weight_kg", "")));
-                    row.createCell(4).setCellValue(String.valueOf(recordData.getOrDefault("blood_pressure", "")));
+                    Object vitalsObj = recordData.get("vitals");
+                    if (vitalsObj instanceof Map) {
+                        Map<String, Object> vitalsMap = (Map<String, Object>) vitalsObj;
+                        row.createCell(2).setCellValue(String.valueOf(vitalsMap.getOrDefault("height_cm", "")));
+                        row.createCell(3).setCellValue(String.valueOf(vitalsMap.getOrDefault("weight_kg", "")));
+                        row.createCell(4).setCellValue(String.valueOf(vitalsMap.getOrDefault("blood_pressure", "")));
+                    }
                 } catch (Exception e) {
-                    row.createCell(2).setCellValue(record.getRecordData());
+                    // Fallback for non-nested or malformed data
+                    row.createCell(2).setCellValue("解析错误");
                 }
             }
 
@@ -147,109 +301,6 @@ public class PatientRecordServiceImpl extends ServiceImpl<PatientRecordMapper, P
     }
 
     @Override
-    public StatisticsDto getStatistics() {
-        // ... (此方法代码不变)
-        List<PatientRecord> records = this.list(new QueryWrapper<PatientRecord>().eq("is_deleted", 0));
-        StatisticsDto resultDto = new StatisticsDto();
-        resultDto.setTotalRecords(records.size());
-
-        if (records.isEmpty()) {
-            return resultDto;
-        }
-
-        List<Double> heights = new ArrayList<>();
-        List<Double> weights = new ArrayList<>();
-        ObjectMapper objectMapper = new ObjectMapper();
-
-        for (PatientRecord record : records) {
-            try {
-                Map<String, Object> recordData = objectMapper.readValue(record.getRecordData(), new TypeReference<>() {});
-                Object heightObj = recordData.get("height_cm");
-                Object weightObj = recordData.get("weight_kg");
-
-                if (heightObj instanceof Number) {
-                    heights.add(((Number) heightObj).doubleValue());
-                }
-                if (weightObj instanceof Number) {
-                    weights.add(((Number) weightObj).doubleValue());
-                }
-            } catch (IOException e) {
-                log.error("Failed to parse recordData for recordId: " + record.getRecordId(), e);
-            }
-        }
-
-        if (!heights.isEmpty()) {
-            Collections.sort(heights);
-            double heightMean = calculateMean(heights);
-            resultDto.setAverageHeight(formatDouble(heightMean, 2));
-            resultDto.setMedianHeight(formatDouble(calculateMedian(heights), 2));
-            resultDto.setStdDevHeight(formatDouble(calculateStdDev(heights, heightMean), 2));
-        }
-
-        if (!weights.isEmpty()) {
-            Collections.sort(weights);
-            double weightMean = calculateMean(weights);
-            resultDto.setAverageWeight(formatDouble(weightMean, 2));
-            resultDto.setMedianWeight(formatDouble(calculateMedian(weights), 2));
-            resultDto.setStdDevWeight(formatDouble(calculateStdDev(weights, weightMean), 2));
-        }
-
-        return resultDto;
-    }
-    @Override
-    public List<GroupedStatisticsDto> getGroupedStatistics() {
-        // ... (此方法代码不变)
-        List<PatientRecord> records = this.list(new QueryWrapper<PatientRecord>().eq("is_deleted", 0));
-
-        if (records.isEmpty()) {
-            return new ArrayList<>();
-        }
-
-        Map<String, List<PatientRecord>> groupedRecords = records.stream()
-                .collect(Collectors.groupingBy(PatientRecord::getRecordType));
-
-        List<GroupedStatisticsDto> resultList = new ArrayList<>();
-        ObjectMapper objectMapper = new ObjectMapper();
-
-        for (Map.Entry<String, List<PatientRecord>> entry : groupedRecords.entrySet()) {
-            String recordType = entry.getKey();
-            List<PatientRecord> group = entry.getValue();
-
-            double totalHeight = 0;
-            double totalWeight = 0;
-            int validRecordsCount = 0;
-
-            for (PatientRecord record : group) {
-                try {
-                    Map<String, Object> recordData = objectMapper.readValue(record.getRecordData(), new TypeReference<>() {});
-                    Object heightObj = recordData.get("height_cm");
-                    Object weightObj = recordData.get("weight_kg");
-
-                    if (heightObj instanceof Number && weightObj instanceof Number) {
-                        totalHeight += ((Number) heightObj).doubleValue();
-                        totalWeight += ((Number) weightObj).doubleValue();
-                        validRecordsCount++;
-                    }
-                } catch (IOException e) {
-                    log.error("Failed to parse recordData for recordId: " + record.getRecordId(), e);
-                }
-            }
-
-            double averageHeight = (validRecordsCount > 0) ? totalHeight / validRecordsCount : 0;
-            double averageWeight = (validRecordsCount > 0) ? totalWeight / validRecordsCount : 0;
-
-            GroupedStatisticsDto dto = new GroupedStatisticsDto();
-            dto.setGroupKey(recordType);
-            dto.setTotalRecords(group.size());
-            dto.setAverageHeight(Double.parseDouble(String.format("%.2f", averageHeight)));
-            dto.setAverageWeight(Double.parseDouble(String.format("%.2f", averageWeight)));
-            resultList.add(dto);
-        }
-
-        return resultList;
-    }
-
-    @Override
     public DataCleansingResultDto cleansePatientRecords() {
         // ... (此方法代码不变)
         List<PatientRecord> allRecords = this.list(new QueryWrapper<PatientRecord>().eq("is_deleted", 0));
@@ -258,28 +309,8 @@ public class PatientRecordServiceImpl extends ServiceImpl<PatientRecordMapper, P
         ObjectMapper objectMapper = new ObjectMapper();
 
         for (PatientRecord record : allRecords) {
-            boolean isValid = true;
-            try {
-                Map<String, Object> recordData = objectMapper.readValue(record.getRecordData(), new TypeReference<>() {});
-                Object heightObj = recordData.get("height_cm");
-                Object weightObj = recordData.get("weight_kg");
-
-                if (heightObj instanceof Number) {
-                    if (((Number) heightObj).doubleValue() <= 0) isValid = false;
-                } else {
-                    isValid = false;
-                }
-
-                if (weightObj instanceof Number) {
-                    if (((Number) weightObj).doubleValue() <= 0) isValid = false;
-                } else {
-                    isValid = false;
-                }
-
-            } catch (IOException e) {
-                isValid = false;
-                log.error("Failed to parse recordData during cleansing for recordId: " + record.getRecordId(), e);
-            }
+            Optional<Map.Entry<Double, Double>> vitals = extractVitals(record, objectMapper);
+            boolean isValid = vitals.isPresent() && vitals.get().getKey() > 0 && vitals.get().getValue() > 0;
 
             if (!isValid) {
                 invalidRecordIds.add(record.getRecordId());
@@ -346,49 +377,6 @@ public class PatientRecordServiceImpl extends ServiceImpl<PatientRecordMapper, P
     }
 
     @Override
-    public CorrelationDto getCorrelationAnalysis() {
-        // ... (此方法代码不变)
-        List<PatientRecord> records = this.list(new QueryWrapper<PatientRecord>().eq("is_deleted", 0));
-        List<Double> heights = new ArrayList<>();
-        List<Double> weights = new ArrayList<>();
-        ObjectMapper objectMapper = new ObjectMapper();
-
-        for (PatientRecord record : records) {
-            try {
-                Map<String, Object> recordData = objectMapper.readValue(record.getRecordData(), new TypeReference<>() {});
-                Object heightObj = recordData.get("height_cm");
-                Object weightObj = recordData.get("weight_kg");
-
-                if (heightObj instanceof Number && weightObj instanceof Number) {
-                    heights.add(((Number) heightObj).doubleValue());
-                    weights.add(((Number) weightObj).doubleValue());
-                }
-            } catch (IOException e) {
-                log.error("Failed to parse recordData for correlation analysis, recordId: " + record.getRecordId(), e);
-            }
-        }
-
-        if (heights.size() < 2) {
-            CorrelationDto result = new CorrelationDto();
-            result.setVariable1("height_cm");
-            result.setVariable2("weight_kg");
-            result.setCorrelationCoefficient(0);
-            result.setInterpretation("数据不足，无法进行相关性分析。");
-            return result;
-        }
-
-        double correlation = calculatePearsonCorrelation(heights, weights);
-
-        CorrelationDto result = new CorrelationDto();
-        result.setVariable1("height_cm");
-        result.setVariable2("weight_kg");
-        result.setCorrelationCoefficient(formatDouble(correlation, 4));
-        result.setInterpretation(interpretCorrelation(correlation));
-
-        return result;
-    }
-
-    @Override
     public TrendAnalysisDto getWeightTrendAnalysis() {
         // 1. 获取所有有效数据
         List<PatientRecord> records = this.list(new QueryWrapper<PatientRecord>().eq("is_deleted", 0));
@@ -396,15 +384,11 @@ public class PatientRecordServiceImpl extends ServiceImpl<PatientRecordMapper, P
         List<Map.Entry<LocalDateTime, Double>> timeWeightPairs = new ArrayList<>();
 
         for (PatientRecord record : records) {
-            try {
-                Map<String, Object> recordData = objectMapper.readValue(record.getRecordData(), new TypeReference<>() {});
-                Object weightObj = recordData.get("weight_kg");
-                if (weightObj instanceof Number && record.getCreateTime() != null) {
-                    timeWeightPairs.add(new AbstractMap.SimpleEntry<>(record.getCreateTime(), ((Number) weightObj).doubleValue()));
+            extractVitals(record, objectMapper).ifPresent(entry -> {
+                if (record.getCreateTime() != null) {
+                    timeWeightPairs.add(new AbstractMap.SimpleEntry<>(record.getCreateTime(), entry.getValue()));
                 }
-            } catch (IOException e) {
-                log.error("Failed to parse recordData for trend analysis, recordId: " + record.getRecordId(), e);
-            }
+            });
         }
 
         // 2. 按月份对数据进行分组和聚合
