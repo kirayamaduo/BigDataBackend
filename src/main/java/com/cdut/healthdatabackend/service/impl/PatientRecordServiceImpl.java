@@ -5,8 +5,10 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.cdut.healthdatabackend.common.exception.ServiceException;
 import com.cdut.healthdatabackend.dto.*;
 import com.cdut.healthdatabackend.mapper.PatientRecordMapper;
+import com.cdut.healthdatabackend.pojo.DataBatch;
 import com.cdut.healthdatabackend.pojo.OperationLog;
 import com.cdut.healthdatabackend.pojo.PatientRecord;
+import com.cdut.healthdatabackend.service.DataBatchService;
 import com.cdut.healthdatabackend.service.OperationLogService;
 import com.cdut.healthdatabackend.service.PatientRecordService;
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -38,9 +40,12 @@ public class PatientRecordServiceImpl extends ServiceImpl<PatientRecordMapper, P
     @Autowired
     private OperationLogService operationLogService;
 
+    @Autowired
+    private DataBatchService dataBatchService;
+
     @Override
-    public IPage<PatientRecord> getRecordsWithTags(Page<PatientRecord> page, String recordType) {
-        return baseMapper.selectRecordsWithTags(page, recordType);
+    public IPage<PatientRecord> getRecordsWithTags(Page<PatientRecord> page, String recordType, Long batchId) {
+        return baseMapper.selectRecordsWithTags(page, recordType, batchId);
     }
 
     // [MODIFIED] 提取一个公共的解析方法来获取身高和体重，以处理嵌套JSON
@@ -196,13 +201,21 @@ public class PatientRecordServiceImpl extends ServiceImpl<PatientRecordMapper, P
     @Override
     @Transactional
     public int importRecordsFromExcel(MultipartFile file) {
-        // ... (此方法代码不变)
         UserDetails userDetails = (UserDetails) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
         Long currentUserId = Long.parseLong(userDetails.getUsername());
-        String currentUsername = "";
+        String currentUsername = userDetails.getUsername(); // Assuming username is the ID, adjust if otherwise
+        String filename = file.getOriginalFilename();
+
+        // 1. Create a new data batch record
+        DataBatch batch = new DataBatch();
+        batch.setOriginalFilename(filename);
+        batch.setCreatedByUserId(currentUserId);
+        batch.setCreateTime(LocalDateTime.now());
+        batch.setRecordCount(0); // Initialize with 0, will update later
+        dataBatchService.save(batch);
+        Long batchId = batch.getBatchId();
 
         List<PatientRecord> records = new ArrayList<>();
-        String filename = file.getOriginalFilename();
 
         try (InputStream inputStream = file.getInputStream()) {
             Workbook workbook = new XSSFWorkbook(inputStream);
@@ -232,6 +245,7 @@ public class PatientRecordServiceImpl extends ServiceImpl<PatientRecordMapper, P
                 record.setCreateTime(LocalDateTime.now());
                 record.setUpdateTime(LocalDateTime.now());
                 record.setIsDeleted(0);
+                record.setBatchId(batchId); // 2. Assign the batch ID to each record
 
                 records.add(record);
             }
@@ -240,29 +254,40 @@ public class PatientRecordServiceImpl extends ServiceImpl<PatientRecordMapper, P
                 this.saveBatch(records);
             }
 
+            // 3. Update the batch record with the actual count
+            batch.setRecordCount(records.size());
+            dataBatchService.updateById(batch);
+
             logOperation(currentUserId, currentUsername, "DATA_IMPORT",
-                    "成功导入文件 '" + filename + "', 共 " + records.size() + " 条记录。", "SUCCESS");
+                    "成功导入文件 '" + filename + "' (批次ID: " + batchId + "), 共 " + records.size() + " 条记录。", "SUCCESS");
 
             return records.size();
 
         } catch (Exception e) {
             logOperation(currentUserId, currentUsername, "DATA_IMPORT",
                     "导入文件 '" + filename + "' 失败: " + e.getMessage(), "FAILED");
+            // Optional: Delete the created batch record on failure
+            dataBatchService.removeById(batchId);
             throw new ServiceException(500, "文件解析或数据导入失败: " + e.getMessage());
         }
     }
 
     @Override
-    public void exportRecordsToExcel(HttpServletResponse response) throws IOException {
-        // ... (此方法代码不变)
+    public void exportRecordsToExcel(HttpServletResponse response, Long batchId) throws IOException {
         UserDetails userDetails = (UserDetails) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
         Long currentUserId = Long.parseLong(userDetails.getUsername());
-        String currentUsername = "";
+        String currentUsername = userDetails.getUsername(); // Adjust if you have a username field
 
-        String filename = "PatientRecords_" + System.currentTimeMillis() + ".xlsx";
-
+        String filename = "PatientRecords_" + (batchId == null ? "All" : "Batch" + batchId) + "_" + System.currentTimeMillis() + ".xlsx";
+        
         try {
-            List<PatientRecord> records = this.list(new QueryWrapper<PatientRecord>().eq("is_deleted", 0));
+            QueryWrapper<PatientRecord> queryWrapper = new QueryWrapper<>();
+            queryWrapper.eq("is_deleted", 0);
+            if (batchId != null) {
+                queryWrapper.eq("batch_id", batchId);
+            }
+            List<PatientRecord> records = this.list(queryWrapper);
+            
             Workbook workbook = new XSSFWorkbook();
             Sheet sheet = workbook.createSheet("Patient Records");
 

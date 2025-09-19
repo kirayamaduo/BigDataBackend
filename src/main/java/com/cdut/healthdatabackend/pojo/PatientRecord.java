@@ -40,7 +40,17 @@ public class PatientRecord implements Serializable {
     @TableField(exist = false)
     private List<Tag> tags;
 
-    // --- Getters and Setters ---
+    private Long batchId;
+
+    // --- Getters and Setters for all fields including batchId ---
+
+    public Long getBatchId() {
+        return batchId;
+    }
+
+    public void setBatchId(Long batchId) {
+        this.batchId = batchId;
+    }
 
     public List<Tag> getTags() {
         return tags;

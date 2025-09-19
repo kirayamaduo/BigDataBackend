@@ -46,6 +46,9 @@
             <if test="recordType != null and recordType != ''">
                 AND pr.record_type LIKE CONCAT('%', #{recordType}, '%')
             </if>
+            <if test="batchId != null">
+                AND pr.batch_id = #{batchId}
+            </if>
         </where>
     </select>
 </mapper>

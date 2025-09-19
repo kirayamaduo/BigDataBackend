@@ -1,6 +1,5 @@
 package com.cdut.healthdatabackend.controller;
 
-import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.metadata.OrderItem;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -72,6 +71,7 @@ public class PatientRecordController {
     public CommonResult<IPage<PatientRecord>> listRecordsByPage(
             PageParam pageParam,
             @RequestParam(required = false) String recordType,
+            @RequestParam(required = false) Long batchId, // Add batchId parameter
             @RequestParam(required = false) String orderByColumn,
             @RequestParam(required = false) String sortOrder) {
         Page<PatientRecord> page = new Page<>(pageParam.getPageNo(), pageParam.getPageSize());
@@ -87,7 +87,7 @@ public class PatientRecordController {
                 }
             }
         }
-        IPage<PatientRecord> recordPage = patientRecordService.getRecordsWithTags(page, recordType);
+        IPage<PatientRecord> recordPage = patientRecordService.getRecordsWithTags(page, recordType, batchId);
         return CommonResult.success(recordPage);
     }
 
@@ -109,7 +109,7 @@ public class PatientRecordController {
      */
     @GetMapping("/export")
     @PreAuthorize("hasAnyRole('ADMIN', 'ANALYST')") // 只有管理员和分析师可以导出
-    public void exportRecords(HttpServletResponse response) throws IOException {
-        patientRecordService.exportRecordsToExcel(response);
+    public void exportRecords(HttpServletResponse response, @RequestParam(required = false) Long batchId) throws IOException {
+        patientRecordService.exportRecordsToExcel(response, batchId);
     }
 }

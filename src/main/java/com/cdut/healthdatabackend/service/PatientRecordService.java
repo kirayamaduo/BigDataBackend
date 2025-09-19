@@ -12,7 +12,7 @@ import java.util.List;
 
 public interface PatientRecordService extends IService<PatientRecord> {
 
-    IPage<PatientRecord> getRecordsWithTags(Page<PatientRecord> page, String recordType);
+    IPage<PatientRecord> getRecordsWithTags(Page<PatientRecord> page, String recordType, Long batchId);
 
     /**
      * 从Excel文件批量导入患者记录
@@ -22,7 +22,7 @@ public interface PatientRecordService extends IService<PatientRecord> {
     /**
      * 导出患者记录到Excel文件
      */
-    void exportRecordsToExcel(HttpServletResponse response) throws IOException;
+    void exportRecordsToExcel(HttpServletResponse response, Long batchId) throws IOException;
 
     /**
      * 对患者记录进行描述性统计

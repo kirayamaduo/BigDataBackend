@@ -8,5 +8,5 @@ import org.apache.ibatis.annotations.Param;
 
 @Mapper
 public interface PatientRecordMapper extends BaseMapper<PatientRecord> {
-    IPage<PatientRecord> selectRecordsWithTags(IPage<PatientRecord> page, @Param("recordType") String recordType);
+    IPage<PatientRecord> selectRecordsWithTags(IPage<PatientRecord> page, @Param("recordType") String recordType, @Param("batchId") Long batchId);
 }
