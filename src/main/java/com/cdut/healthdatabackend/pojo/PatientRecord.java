@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import java.io.Serializable;
 import java.time.LocalDateTime;
+import java.util.List;
 
 @TableName("patient_records")
 public class PatientRecord implements Serializable {
@@ -36,7 +37,18 @@ public class PatientRecord implements Serializable {
     @TableField("is_deleted")
     private Integer isDeleted;
 
+    @TableField(exist = false)
+    private List<Tag> tags;
+
     // --- Getters and Setters ---
+
+    public List<Tag> getTags() {
+        return tags;
+    }
+
+    public void setTags(List<Tag> tags) {
+        this.tags = tags;
+    }
 
     public Long getRecordId() {
         return recordId;

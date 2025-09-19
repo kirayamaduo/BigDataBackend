@@ -22,6 +22,8 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -35,6 +37,11 @@ public class PatientRecordServiceImpl extends ServiceImpl<PatientRecordMapper, P
 
     @Autowired
     private OperationLogService operationLogService;
+
+    @Override
+    public IPage<PatientRecord> getRecordsWithTags(Page<PatientRecord> page) {
+        return baseMapper.selectRecordsWithTags(page);
+    }
 
     // [MODIFIED] 提取一个公共的解析方法来获取身高和体重，以处理嵌套JSON
     private Optional<Map.Entry<Double, Double>> extractVitals(PatientRecord record, ObjectMapper objectMapper) {

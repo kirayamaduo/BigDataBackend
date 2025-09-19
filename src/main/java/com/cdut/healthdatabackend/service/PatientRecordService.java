@@ -5,10 +5,14 @@ import com.cdut.healthdatabackend.dto.*;
 import com.cdut.healthdatabackend.pojo.PatientRecord;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.web.multipart.MultipartFile;
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import java.io.IOException;
 import java.util.List;
 
 public interface PatientRecordService extends IService<PatientRecord> {
+
+    IPage<PatientRecord> getRecordsWithTags(Page<PatientRecord> page);
 
     /**
      * 从Excel文件批量导入患者记录

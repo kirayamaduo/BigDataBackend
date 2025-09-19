@@ -1,4 +1,49 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
 <mapper namespace="com.cdut.healthdatabackend.mapper.PatientRecordMapper">
+
+    <resultMap id="PatientRecordWithTagsResultMap" type="com.cdut.healthdatabackend.pojo.PatientRecord">
+        <id property="recordId" column="pr_record_id"/>
+        <result property="patientIdentifier" column="pr_patient_identifier"/>
+        <result property="recordType" column="pr_record_type"/>
+        <result property="recordData" column="pr_record_data"/>
+        <result property="createdByUserId" column="pr_created_by_user_id"/>
+        <result property="createTime" column="pr_create_time"/>
+        <result property="updateTime" column="pr_update_time"/>
+        <result property="isDeleted" column="pr_is_deleted"/>
+        <collection property="tags" ofType="com.cdut.healthdatabackend.pojo.Tag">
+            <id property="tagId" column="t_tag_id"/>
+            <result property="tagName" column="t_tag_name"/>
+            <result property="tagDescription" column="t_tag_description"/>
+            <result property="createdByUserId" column="t_created_by_user_id"/>
+            <result property="createTime" column="t_create_time"/>
+        </collection>
+    </resultMap>
+
+    <select id="selectRecordsWithTags" resultMap="PatientRecordWithTagsResultMap">
+        SELECT
+            pr.record_id AS pr_record_id,
+            pr.patient_identifier AS pr_patient_identifier,
+            pr.record_type AS pr_record_type,
+            pr.record_data AS pr_record_data,
+            pr.created_by_user_id AS pr_created_by_user_id,
+            pr.create_time AS pr_create_time,
+            pr.update_time AS pr_update_time,
+            pr.is_deleted AS pr_is_deleted,
+            t.tag_id AS t_tag_id,
+            t.tag_name AS t_tag_name,
+            t.tag_description AS t_tag_description,
+            t.created_by_user_id AS t_created_by_user_id,
+            t.create_time AS t_create_time
+        FROM
+            patient_records pr
+        LEFT JOIN
+            patient_record_tags prt ON pr.record_id = prt.record_id
+        LEFT JOIN
+            tags t ON prt.tag_id = t.tag_id
+        WHERE
+            pr.is_deleted = 0
+        ORDER BY
+            pr.create_time DESC
+    </select>
 </mapper>

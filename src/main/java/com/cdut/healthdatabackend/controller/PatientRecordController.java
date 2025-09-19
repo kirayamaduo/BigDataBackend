@@ -1,6 +1,7 @@
 package com.cdut.healthdatabackend.controller;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.cdut.healthdatabackend.common.result.CommonResult;
 import com.cdut.healthdatabackend.common.result.PageParam;
@@ -66,12 +67,10 @@ public class PatientRecordController {
      * 分页查询记录列表
      */
     @GetMapping("/page")
-    public CommonResult<List<PatientRecord>> listRecordsByPage(PageParam pageParam) {
-        QueryWrapper<PatientRecord> queryWrapper = new QueryWrapper<>();
-        queryWrapper.eq("is_deleted", 0);
+    public CommonResult<IPage<PatientRecord>> listRecordsByPage(PageParam pageParam) {
         Page<PatientRecord> page = new Page<>(pageParam.getPageNo(), pageParam.getPageSize());
-        Page<PatientRecord> recordPage = patientRecordService.page(page, queryWrapper);
-        return CommonResult.successPageData(recordPage);
+        IPage<PatientRecord> recordPage = patientRecordService.getRecordsWithTags(page);
+        return CommonResult.success(recordPage);
     }
 
     /**
