@@ -42,7 +42,15 @@ public class SecurityConfig {
 
                 // 4. 配置URL的授权规则
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/auth/**").permitAll()
+                        .requestMatchers(
+                                "/",
+                                "/index.html",
+                                "/*.ico",
+                                "/*.png",
+                                "/assets/**",
+                                "/images/**",
+                                "/api/auth/**"//保留原有的登陆API权限
+                        ).permitAll()
                         .anyRequest().authenticated()
                 )
 
